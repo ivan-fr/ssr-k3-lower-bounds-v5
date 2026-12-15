@@ -40,12 +40,31 @@ jobs:
               (r"\bbv_decide\b", "bv_decide"),
               (r"@\[implemented_by", "implemented_by"),
           ]
+          def strip_lean_comments(src: str) -> str:
+              out = []
+              i, n, depth = 0, len(src), 0
+              while i < n:
+                  if depth == 0 and src[i:i+2] == "--":
+                      while i < n and src[i] != "\n":
+                          i += 1
+                  elif src[i:i+2] == "/-":
+                      depth += 1
+                      i += 2
+                  elif depth > 0 and src[i:i+2] == "-/":
+                      depth -= 1
+                      i += 2
+                  elif depth == 0:
+                      out.append(src[i])
+                      i += 1
+                  else:
+                      if src[i] == "\n":
+                          out.append("\n")
+                      i += 1
+              return "".join(out)
+
           bad = []
           for path in lean_files:
-              text = path.read_text()
-              # Strip line comments for accurate token check
-              lines = [re.sub(r"--.*$", "", l) for l in text.splitlines()]
-              clean = "\n".join(lines)
+              clean = strip_lean_comments(path.read_text())
               for pat, label in forbidden:
                   if re.search(pat, clean, re.M):
                       bad.append(f"{path}: {label}")
